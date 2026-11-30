@@ -1237,7 +1237,8 @@ class LauncherWindow(Gtk.Window):
         row = self.srv_list.get_selected_row() or (self.srv_rows[0] if self.srv_rows else None)
         if not row:
             return
-        url = (row.item_data.get("target") or "").strip()
+        it = row.item_data
+        url = (it.get("target") or "").strip() or detect_project_defaults(it.get("cwd") or "")[2]
         if url:
             self._open_srv_web(url)
             self.close_or_hide()

@@ -354,6 +354,26 @@ def _find_external_project_pid(item):
     return None
 
 
+def _port_pid(item):
+    m = re.search(r":(\d{2,5})", f"{item.get('target','')} {item.get('srv_cmd','')}")
+    if not m:
+        return None
+    hx = f"{int(m.group(1)):04X}"
+    inodes = {
+        p[9] for nf in ("/proc/net/tcp", "/proc/net/tcp6") if os.path.exists(nf)
+        for line in open(nf).read().splitlines()[1:]
+        for p in [line.split()] if len(p) >= 10 and p[3] == "0A" and p[1].endswith(":" + hx)
+    }
+    for pid in os.listdir("/proc"):
+        if pid.isdigit() and _is_safe_target_pid(int(pid)):
+            try:
+                if any(f"socket:[{i}]" == os.readlink(f"/proc/{pid}/fd/{fd}")
+                       for fd in os.listdir(f"/proc/{pid}/fd") for i in inodes):
+                    return int(pid)
+            except Exception:
+                pass
+    return None
+
 def get_service_pid(name_or_item):
     """
     Resolve active PID for a service from its .pid file, or fallback to /proc scan
@@ -379,7 +399,7 @@ def get_service_pid(name_or_item):
             pass
 
     if item:
-        ext_pid = _find_external_project_pid(item)
+        ext_pid = _port_pid(item) or _find_external_project_pid(item)
         if ext_pid:
             return ext_pid
     return None
